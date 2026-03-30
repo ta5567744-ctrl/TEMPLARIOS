@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the Templarios Flag Pro ERP (Admin, Coach, Player, Parent).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "role": { "type": "string", "enum": ["admin", "coach", "player", "parent"], "description": "User role" },
+        "email": { "type": "string", "format": "email", "description": "User email address" },
+        "firstName": { "type": "string", "description": "First name" },
+        "lastName": { "type": "string", "description": "Last name" },
+        "position": { "type": "string", "description": "Playing position (QB, WR, etc.)" },
+        "jerseyNumber": { "type": "number", "description": "Jersey number" },
+        "category": { "type": "string", "description": "Team category (e.g., U15, U18, Mayor)" },
+        "avatarUrl": { "type": "string", "description": "URL to avatar image" },
+        "birthDate": { "type": "string", "description": "Birth date in YYYY-MM-DD format" },
+        "inventory": {
+          "type": "object",
+          "properties": {
+            "jerseySize": { "type": "string" },
+            "lycraSize": { "type": "string" },
+            "shoesSize": { "type": "string" },
+            "lastDeliveryDate": { "type": "string" }
+          }
+        },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "overall": { "type": "number" },
+            "speed": { "type": "number" },
+            "agility": { "type": "number" },
+            "strength": { "type": "number" },
+            "passing": { "type": "number" },
+            "iq": { "type": "number" }
+          }
+        },
+        "points": { "type": "number", "description": "Fantasy points for leaderboard" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "email", "firstName", "lastName"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "A payment record for a player.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "playerId": { "type": "string", "description": "Reference to User UID" },
+        "concept": { "type": "string", "description": "Payment concept (Temporada, Uniformes, Torneo)" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "pending", "overdue"] },
+        "dueDate": { "type": "string", "description": "Due date in YYYY-MM-DD format" },
+        "paymentDate": { "type": "string", "description": "Payment date in YYYY-MM-DD format" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "playerId", "concept", "amount", "status", "dueDate"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Attendance record for an event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "eventId": { "type": "string" },
+        "date": { "type": "string", "description": "Event date in YYYY-MM-DD format" },
+        "players": {
+          "type": "object",
+          "description": "Map of playerId to attendance status (present, absent, late, excused)"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eventId", "date", "players"]
+    },
+    "MatchEvaluation": {
+      "title": "Match Evaluation",
+      "description": "Performance stats for a player in a match.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "playerId": { "type": "string" },
+        "eventId": { "type": "string" },
+        "date": { "type": "string" },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "passingTds": { "type": "number" },
+            "receptions": { "type": "number" },
+            "flagsPulled": { "type": "number" },
+            "sacks": { "type": "number" },
+            "interceptions": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "playerId", "eventId", "date", "stats"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "A team event like a match, training, or tournament.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["Entrenamiento", "Partido", "Torneo"] },
+        "eventDate": { "type": "string", "description": "Event date in YYYY-MM-DD format" },
+        "location": { "type": "string" },
+        "opponent": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "eventType", "eventDate"]
+    },
+    "PhysicalEvaluation": {
+      "title": "Physical Evaluation",
+      "description": "Physical performance metrics for a player.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "playerId": { "type": "string" },
+        "date": { "type": "string" },
+        "evaluatorId": { "type": "string" },
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "fortyYardDash": { "type": "number" },
+            "broadJump": { "type": "number" },
+            "verticalJump": { "type": "number" },
+            "proAgility": { "type": "number" },
+            "benchPress": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "playerId", "date", "evaluatorId", "metrics"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Collection of all users."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Collection of all payments."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Collection of attendance records."
+    },
+    "/matchEvaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/MatchEvaluation" },
+      "description": "Collection of match evaluations."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "Collection of team events."
+    },
+    "/physicalEvaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/PhysicalEvaluation" },
+      "description": "Collection of physical evaluations."
+    }
+  }
+}

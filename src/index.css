@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-templario-black: #121212;
+  --color-templario-gold: #D4AF37;
+  --color-templario-gold-light: #F3E5AB;
+  --color-templario-gold-dark: #AA8C2C;
+  --color-templario-gray: #4B5563;
+  --color-templario-gray-light: #F3F4F6;
+  --color-templario-white: #FFFFFF;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-templario-gray-light);
+  color: var(--color-templario-black);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

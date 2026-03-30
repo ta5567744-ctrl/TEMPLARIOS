@@ -1,0 +1,166 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (request.auth.token.email == "ta5567744@gmail.com" && request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && ('role' in getUserData()) && getUserData().role == 'admin')
+      );
+    }
+
+    function isCoach() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && ('role' in getUserData()) && getUserData().role == 'coach';
+    }
+
+    function isCoachOrAdmin() {
+      return isAdmin() || isCoach();
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() > 0 && data.uid.size() < 128 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.firstName is string && data.firstName.size() > 0 && data.firstName.size() < 50 &&
+             data.lastName is string && data.lastName.size() > 0 && data.lastName.size() < 50 &&
+             data.role in ['admin', 'coach', 'player', 'parent'];
+    }
+
+    function isValidPayment(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.playerId is string && data.playerId.size() > 0 && data.playerId.size() < 128 &&
+             data.concept is string && data.concept.size() > 0 && data.concept.size() < 100 &&
+             data.amount is number && data.amount >= 0 &&
+             data.status in ['paid', 'pending', 'overdue'] &&
+             data.dueDate is string && data.dueDate.size() > 0 && data.dueDate.size() < 20;
+    }
+
+    function isValidAttendance(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.eventId is string && data.eventId.size() > 0 && data.eventId.size() < 128 &&
+             data.date is string && data.date.size() > 0 && data.date.size() < 20 &&
+             data.players is map;
+    }
+
+    function isValidMatchEvaluation(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.playerId is string && data.playerId.size() > 0 && data.playerId.size() < 128 &&
+             data.eventId is string && data.eventId.size() > 0 && data.eventId.size() < 128 &&
+             data.date is string && data.date.size() > 0 && data.date.size() < 20 &&
+             data.stats is map;
+    }
+
+    function isValidEvent(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.eventType in ['Entrenamiento', 'Partido', 'Torneo'] &&
+             data.eventDate is string && data.eventDate.size() > 0 && data.eventDate.size() < 20;
+    }
+
+    function isValidPhysicalEvaluation(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.playerId is string && data.playerId.size() > 0 && data.playerId.size() < 128 &&
+             data.evaluatorId is string && data.evaluatorId.size() > 0 && data.evaluatorId.size() < 128 &&
+             data.date is string && data.date.size() > 0 && data.date.size() < 20 &&
+             data.metrics is map;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Read: Owner can read their own profile. Admins and Coaches can read all profiles.
+      allow read: if isOwner(userId) || isCoachOrAdmin();
+      
+      // Create: Users can create their own profile (defaulting to player/parent) OR Admin can create any.
+      // We prevent users from creating admin/coach roles unless they are already an admin.
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (
+        (isOwner(userId) && request.resource.data.role in ['player', 'parent']) || isAdmin()
+      );
+
+      // Update: Owner can update their profile (but not their role). Admin can update any.
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (
+        (isOwner(userId) && request.resource.data.role == resource.data.role && request.resource.data.uid == resource.data.uid) || isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      // Read: Owner of the payment can read. Admins can read all.
+      allow read: if isAuthenticated() && (isAdmin() || request.auth.uid == resource.data.playerId);
+      
+      // Write: Only Admins can manage payments.
+      allow create: if isAdmin() && isValidPayment(request.resource.data);
+      allow update: if isAdmin() && isValidPayment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /attendance/{attendanceId} {
+      // Read: Admins and Coaches can read. Players can read (to see their own attendance, though it's a map).
+      allow read: if isAuthenticated();
+      
+      // Write: Admins and Coaches can manage attendance.
+      allow create: if isCoachOrAdmin() && isValidAttendance(request.resource.data);
+      allow update: if isCoachOrAdmin() && isValidAttendance(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /matchEvaluations/{evalId} {
+      // Read: Admins, Coaches, and the specific Player can read.
+      allow read: if isAuthenticated() && (isCoachOrAdmin() || request.auth.uid == resource.data.playerId);
+      
+      // Write: Admins and Coaches can manage evaluations.
+      allow create: if isCoachOrAdmin() && isValidMatchEvaluation(request.resource.data);
+      allow update: if isCoachOrAdmin() && isValidMatchEvaluation(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      // Read: Everyone authenticated can read events.
+      allow read: if isAuthenticated();
+      
+      // Write: Admins and Coaches can manage events.
+      allow create: if isCoachOrAdmin() && isValidEvent(request.resource.data);
+      allow update: if isCoachOrAdmin() && isValidEvent(request.resource.data);
+      allow delete: if isCoachOrAdmin();
+    }
+
+    match /physicalEvaluations/{evalId} {
+      // Read: Admins, Coaches, and the specific Player can read.
+      allow read: if isAuthenticated() && (isCoachOrAdmin() || request.auth.uid == resource.data.playerId);
+      
+      // Write: Admins and Coaches can manage physical evaluations.
+      allow create: if isCoachOrAdmin() && isValidPhysicalEvaluation(request.resource.data);
+      allow update: if isCoachOrAdmin() && isValidPhysicalEvaluation(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
